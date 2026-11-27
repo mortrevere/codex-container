@@ -527,10 +527,14 @@ esac
 
     def test_profile_without_command_keeps_standard_forwarding(self):
         self.engine("docker")
-        self.assert_success(self.launch("--profile", "pony", "hello"))
-        run = self.runs()[-1]
-        self.assertIn("CODEX_PROFILE_COMMAND=", run)
-        self.assertEqual(run[-3:], ["bash", "/codex-container-init", "hello"])
+        for profile in ("pony", "review"):
+            with self.subTest(profile=profile):
+                self.assert_success(self.launch("--profile", profile, "hello"))
+                run = self.runs()[-1]
+                self.assertIn(f"{self.state}/profiles/{profile}:/codex-state", run)
+                self.assertIn(f"CODEX_PROFILE_INIT=/codex-profiles/{profile}/init.sh", run)
+                self.assertIn("CODEX_PROFILE_COMMAND=", run)
+                self.assertEqual(run[-3:], ["bash", "/codex-container-init", "hello"])
 
     def test_pr_profile_command_generates_codex_invocations(self):
         commands = [

@@ -80,6 +80,7 @@ codex resume --last                 # resume the most recent session
 codex --profile pony               # start with the Ponytail plugin
 codex --profile mcp                # start with Kubernetes, Grafana, and Notion MCP servers
 codex --profile full               # start with Ponytail and both MCP servers
+codex --profile review             # start with both code review skills
 codex --profile pr create "focus on the API changes"
 codex --profile pr describe "https://github.com/OWNER/REPO/pull/123"
 codex --profile pr review "https://github.com/OWNER/REPO/pull/123"
@@ -258,6 +259,10 @@ The PR workflow commands below retain their own model and reasoning defaults.
   before launching `codex --profile full`. Its `init.sh` links to the `pony`
   file; its own `config.toml` configures the model and all three MCP servers. Authenticate Notion with
   `codex --profile full mcp login notion`.
+- `review` - makes `$differential-review` available for defensive security review
+  and blast-radius analysis, and `$code-review-and-quality` for broader engineering
+  review. The first session downloads pinned versions of both skills and their
+  supporting files from GitHub into the profile's state directory.
 - `pr` - provides PR workflows using `codex exec`: `create`
   commits pending changes and opens/updates a draft PR without running tests;
   `describe` updates a PR's title/description and non-standard commit messages;
