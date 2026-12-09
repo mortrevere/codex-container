@@ -25,6 +25,17 @@ RUN apt-get update \
         python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Mike Farah's yq from its official GitHub releases.
+RUN yq_arch="$(dpkg --print-architecture)" \
+    && case "$yq_arch" in \
+        armhf) yq_arch=arm ;; \
+        ppc64el) yq_arch=ppc64le ;; \
+    esac \
+    && curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_${yq_arch}" \
+        -o /usr/local/bin/yq \
+    && chmod 755 /usr/local/bin/yq \
+    && yq --version
+
 # Install the latest Helm 3 release using the official, checksum-verifying installer.
 RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 \
         -o /tmp/get-helm-3 \
