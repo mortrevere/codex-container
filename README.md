@@ -206,6 +206,9 @@ without overwriting Codex's private `config.toml`, plugin metadata, or hook
 trust decisions. Edit the versioned profile files to change defaults.
 CLI `--config` / `-c` overrides still apply.
 
+All built-in profiles omit the automatic skills list from the model context.
+Use `$skill-name` to invoke a skill explicitly.
+
 The default status line shows the model and reasoning level, weekly limit,
 remaining context, and current Git branch. It omits the container working
 directory. This also applies to profiles that inherit the default configuration.

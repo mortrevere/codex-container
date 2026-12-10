@@ -4,5 +4,8 @@ plan_mode_reasoning_effort = "high"
 cli_auth_credentials_store = "file"
 check_for_update_on_startup = false
 
+[skills]
+include_instructions = false
+
 [tui]
 status_line = ["model-with-reasoning", "weekly-limit", "context-remaining", "git-branch"]
