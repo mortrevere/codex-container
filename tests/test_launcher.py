@@ -562,13 +562,10 @@ with open(os.environ["CODEX_ARGS_FILE"], "w") as file:
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 codex_args = json.loads(args_file.read_text())
-                defaults = [
-                    "-c", 'model="gpt-6.2-sol"', "-c", 'model_reasoning_effort="low"',
-                ] if name in ("describe", "description", "review") else [
-                    "-c", 'model="gpt-6-luna"', "-c", 'model_reasoning_effort="high"',
-                ]
+                effort = "high" if name == "create" else "low"
                 self.assertEqual(codex_args[:-1], [
-                    "exec", *defaults, "--profile", "container",
+                    "exec", "-c", 'model="gpt-6.3-astra"', "-c", 'service_tier="fast"',
+                    "-c", f'model_reasoning_effort="{effort}"', "--profile", "container",
                     "--dangerously-bypass-approvals-and-sandbox",
                     "--dangerously-bypass-hook-trust",
                     "-c", 'cli_auth_credentials_store="file"',

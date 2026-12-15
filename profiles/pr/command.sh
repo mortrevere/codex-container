@@ -58,6 +58,13 @@ render_prompt() {
   printf '%s\n\n%s' 'This is a non-interactive session. Complete all safe actions needed for this task without asking for confirmation, even if AGENTS.md says to ask first.' "$prompt"
 }
 
+run_workflow() {
+  local reasoning_effort="$1"
+  local prompt="$2"
+  exec codex exec -c 'model="gpt-6.3-astra"' -c 'service_tier="fast"' \
+    -c "model_reasoning_effort=\"$reasoning_effort\"" "${codex_args[@]}" "$prompt"
+}
+
 if [ "$#" -lt 1 ]; then
   usage
   exit 2
@@ -67,7 +74,7 @@ case "$1" in
   create)
     shift
     prompt="$(render_prompt "$SCRIPT_DIR/prompts/create.md" "" "$@")"
-    exec codex exec -c 'model="gpt-6-luna"' -c 'model_reasoning_effort="high"' "${codex_args[@]}" "$prompt"
+    run_workflow high "$prompt"
     ;;
   describe|description)
     shift
@@ -75,7 +82,7 @@ case "$1" in
     pr_link="$1"
     shift
     prompt="$(render_prompt "$SCRIPT_DIR/prompts/describe.md" "$pr_link" "$@")"
-    exec codex exec -c 'model="gpt-6.2-sol"' -c 'model_reasoning_effort="low"' "${codex_args[@]}" "$prompt"
+    run_workflow low "$prompt"
     ;;
   review)
     shift
@@ -83,7 +90,7 @@ case "$1" in
     pr_link="$1"
     shift
     prompt="$(render_prompt "$SCRIPT_DIR/prompts/review.md" "$pr_link" "$@")"
-    exec codex exec -c 'model="gpt-6.2-sol"' -c 'model_reasoning_effort="low"' "${codex_args[@]}" "$prompt"
+    run_workflow low "$prompt"
     ;;
   *)
     exec codex "${codex_args[@]}" "$@"

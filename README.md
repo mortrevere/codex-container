@@ -237,10 +237,9 @@ Login/logout, management commands, help/version, and the debug shell skip cleanu
 
 Built-in profiles:
 
-All built-in profiles default to `gpt-6.2-sol` with medium reasoning for regular
-sessions and high reasoning for Plan mode. Codex supports a separate reasoning
-level for Plan mode, but no separate model default, so Plan mode also uses Sol.
-The PR workflow commands below retain their own model and reasoning defaults.
+All built-in profiles default to `gpt-6.3-astra` with medium reasoning for regular
+sessions and high reasoning for Plan mode. The PR workflow commands use the
+reasoning levels listed below.
 
 - `default` - native notification hooks and commit-authorship instructions.
 - `mcp` - enables Kubernetes at `http://localhost:8080/mcp` and Grafana at
@@ -272,11 +271,11 @@ The PR workflow commands below retain their own model and reasoning defaults.
   `review` addresses review comments and failing CI in a temporary worktree.
   Prompts remain in `profiles/pr/prompts/*.md`, with `{{PR_LINK}}` and
   `{{EXTRA_INSTRUCTIONS}}` rendered by `command.sh`. Model and `-c` options
-  go before the workflow name. `create` defaults to GPT-6-Luna with high
-  reasoning; `describe` (also `description`) and `review` default to
-  GPT-6.2-Sol with low reasoning.
-  CLI model and reasoning overrides take precedence. Containers launched with
-  this profile are limited to 1 CPU, including resumed sessions.
+  go before the workflow name. All three workflows default to Fast mode
+  (`/fast`). `create` uses high reasoning. `describe` (also `description`) and
+  `review` use low reasoning.
+  CLI model, reasoning, and service tier overrides take precedence. This profile
+  limits containers to 1 CPU, including when you resume a session.
 
 Delete only a profile's state directory to reset it without affecting the
 others or the shared login.
