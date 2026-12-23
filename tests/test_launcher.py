@@ -97,6 +97,8 @@ esac
             self.assertNotIn("keep-groups", run)
             self.assertFalse(any(arg.endswith(":Z") for arg in run))
         self.assertEqual(self.runs()[-1][-4:], ["bash", "/codex-container-init", "exec", "a prompt with spaces"])
+        self.assertIn("-i", self.runs()[-1])
+        self.assertNotIn("-it", self.runs()[-1])
 
     def test_podman_remains_preferred(self):
         self.engine("podman")

@@ -12,7 +12,7 @@ args = sys.argv[1:]
 with open(os.environ["ENGINE_LOG"], "a") as log:
     log.write(json.dumps([Path(sys.argv[0]).name, *args]) + "\n")
 
-if args[0] == "run" and "-it" in args and os.environ.get("ENGINE_ENV_LOG"):
+if args[0] == "run" and "/codex-container-init" in args and os.environ.get("ENGINE_ENV_LOG"):
     environment = {}
     for index, arg in enumerate(args):
         if arg == "-e":
@@ -49,7 +49,7 @@ elif args[:2] == ["context", "inspect"]:
     print(os.environ.get("DOCKER_CONTEXT_ENDPOINT", "unix:///var/run/docker.sock"))
 elif args[:2] == ["image", "inspect"]:
     sys.exit(int(os.environ.get("IMAGE_MISSING", "0")))
-elif args[0] == "run" and "-it" not in args:
+elif args[0] == "run" and "/codex-container-init" not in args:
     mounts = []
     for index, arg in enumerate(args):
         if arg == "-v":

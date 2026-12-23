@@ -385,11 +385,16 @@ for terminal_variable in \
   fi
 done
 
+# Keep stdout and stderr separate for scripts that capture Codex replies.
+terminal_args=(-it)
+if [[ ${1:-} == exec || ${1:-} == e ]] && [[ ! -t 0 || ! -t 1 ]]; then
+  terminal_args=(-i)
+fi
 set -- bash /codex-container-init "$@"
 
 RUN_ARGS=(
   --rm
-  -it
+  "${terminal_args[@]}"
   -w "${WORKDIR_IN_CONTAINER}"
   -e HOME=/tmp/home
   -e CODEX_HOME=/codex-state

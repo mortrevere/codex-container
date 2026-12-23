@@ -237,9 +237,9 @@ Login/logout, management commands, help/version, and the debug shell skip cleanu
 
 Built-in profiles:
 
-All built-in profiles default to `gpt-6.3-astra` with medium reasoning for regular
-sessions and high reasoning for Plan mode. The PR workflow commands use the
-reasoning levels listed below.
+All built-in profiles default to Fast mode with `gpt-6.3-astra`. They use medium
+reasoning for regular sessions and high reasoning for Plan mode. The PR workflow
+commands use the reasoning levels listed below.
 
 - `default` - native notification hooks and commit-authorship instructions.
 - `mcp` - enables Kubernetes at `http://localhost:8080/mcp` and Grafana at
