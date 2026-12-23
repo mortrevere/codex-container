@@ -78,6 +78,7 @@ codex resume                       # select a saved session in this profile
 codex resume --all                  # include sessions from other working directories
 codex resume --last                 # resume the most recent session
 codex --profile pony               # start with the Ponytail plugin
+codex --profile pony4              # use the local Ponytail 4 skill
 codex --profile mcp                # start with Kubernetes, Grafana, and Notion MCP servers
 codex --profile full               # start with Ponytail and both MCP servers
 codex --profile review             # start with both code review skills
@@ -256,6 +257,9 @@ commands use the reasoning levels listed below.
 - `pony` - installs the native
   [Ponytail Codex plugin](https://github.com/DietrichGebert/ponytail).
   Its enabled lifecycle hooks run without a manual trust step.
+- `pony4` - adds the local [Ponytail v4.13.0 skill](https://github.com/DietrichGebert/ponytail/blob/v4.13.0/skills/ponytail/SKILL.md)
+  to the default instructions at startup. It uses full mode by default.
+  It needs no plugin or network access to load the skill.
 - `full` - combines `pony` with all three MCP servers from `mcp`, inheriting the
   default hooks and commit-authorship instructions. Start both MCP servers
   before launching `codex --profile full`. Its `init.sh` links to the `pony`

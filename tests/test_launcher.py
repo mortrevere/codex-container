@@ -30,7 +30,7 @@ class LauncherTests(unittest.TestCase):
         self.state = self.root / "state with spaces"
         self.log = self.root / "engine.jsonl"
         self.environment_log = self.root / "engine-env.json"
-        for tool in ("bash", "dirname", "mkdir", "chmod", "mktemp", "rm", "rmdir", "date", "python3", "cp", "ln", "cat"):
+        for tool in ("bash", "dirname", "mkdir", "chmod", "mktemp", "rm", "rmdir", "date", "python3", "cp", "ln", "cat", "sed"):
             self.bin.joinpath(tool).symlink_to(shutil.which(tool))
         self.script("id", """#!/usr/bin/env bash
 case "$1" in
@@ -529,7 +529,7 @@ esac
 
     def test_profile_without_command_keeps_standard_forwarding(self):
         self.engine("docker")
-        for profile in ("pony", "review"):
+        for profile in ("pony", "pony4", "review"):
             with self.subTest(profile=profile):
                 self.assert_success(self.launch("--profile", profile, "hello"))
                 run = self.runs()[-1]
@@ -961,6 +961,16 @@ exec {python!r} "$@"
                 result = self.run_init(*args, profile="pr")
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertTrue(result.stderr)
+
+    def test_pony4_loads_local_skill_once_per_session(self):
+        for command in (("hello",), ("resume", "--last")):
+            result = self.run_init(*command, profile="pony4")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.codex_calls[-1]["args"][-len(command):], list(command))
+            instructions = (self.state / "profiles/pony4/AGENTS.md").read_text()
+            self.assertTrue(instructions.startswith((ROOT / "profiles/default/AGENTS.md").read_text()))
+            self.assertEqual(instructions.count("## The ladder"), 1)
+            self.assertNotIn("name: ponytail", instructions)
 
     def test_pony_uses_native_codex_plugin_and_propagates_install_failures(self):
         result = self.run_init("hello", profile="pony")
