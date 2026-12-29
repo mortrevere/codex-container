@@ -307,52 +307,84 @@ if [ -f "${HOME}/.gitconfig" ]; then
   )
 fi
 
-# Use private, unique probes so concurrent launches cannot clobber each other
-# or a pre-existing file. Check ownership on the host, not inside a user namespace.
-check_bind_write() (
-  host_path="$1"
-  container_path="$2"
-  shift 2
-  if ! probe_dir="$(mktemp -d "${host_path}/.codex-write-test.XXXXXXXXXX")"; then
-    echo "error: cannot prepare ${container_path} write probe in ${host_path}" >&2
-    echo "       fix host ownership/permissions before launching Codex" >&2
-    exit 1
-  fi
-  trap 'rm -f -- "${probe_dir}/owner"; rmdir -- "${probe_dir}"' EXIT
+# Use the same writable mounts for the isolated check and the session.
+BIND_MOUNTS=(
+  "${CALLER_PWD}:${WORKDIR_IN_CONTAINER}"
+  "${PROFILE_CODEX_HOME}:/codex-state"
+  "${SHARED_AUTH_HOME}:/codex-auth"
+)
+BIND_ARGS=()
+for mount in "${BIND_MOUNTS[@]}"; do
+  BIND_ARGS+=(-v "$mount")
+done
+
+# Check all mounts in one container. Each launch owns private probe directories
+# so concurrent launches cannot overwrite or remove each other's files.
+check_bind_writes() (
+  probe_dirs=()
+  owner_files=()
+  cleanup_probes() {
+    local dir
+    for dir in "${probe_dirs[@]}"; do
+      rm -f -- "$dir/owner"
+      rmdir -- "$dir"
+    done
+  }
+  trap cleanup_probes EXIT
+
+  for mount in "${BIND_MOUNTS[@]}"; do
+    host_path="${mount%:*}"
+    container_path="${mount##*:}"
+    if ! probe_dir="$(mktemp -d "${host_path}/.codex-write-test.XXXXXXXXXX")"; then
+      echo "error: cannot prepare ${container_path} write probe in ${host_path}" >&2
+      echo "       fix host ownership/permissions before launching Codex" >&2
+      exit 1
+    fi
+    probe_dirs+=("$probe_dir")
+    owner_files+=("${container_path}/${probe_dir##*/}/owner")
+  done
 
   if ! "${ENGINE}" run \
     --rm --network=none \
     "${CONTAINER_IDENTITY_ARGS[@]}" \
-    -v "${host_path}:${container_path}" \
+    "${BIND_ARGS[@]}" \
     "${IMAGE_NAME}" bash -c '
       set -eu
-      owner_file="$1"
+      sessions="$1"
       shift
-      : > "$owner_file"
       probe=""
       trap '\''[ -z "$probe" ] || rm -f -- "$probe"'\'' EXIT
-      for directory in "$@"; do
-        probe="$(mktemp "$directory/.codex-write-test.XXXXXXXXXX")"
+      check_directory() {
+        probe="$(mktemp "$1/.codex-write-test.XXXXXXXXXX")"
         rm -f -- "$probe"
         probe=""
+      }
+      for owner_file in "$@"; do
+        : > "$owner_file"
+        check_directory "${owner_file%/*/*}"
       done
-    ' bash "${container_path}/${probe_dir##*/}/owner" "${container_path}" "$@"; then
-    echo "error: ${container_path} is not writable through ${ENGINE}" >&2
-    echo "       host path: ${host_path}" >&2
+      check_directory "$sessions"
+    ' bash /codex-state/sessions "${owner_files[@]}"; then
+    echo "error: ${ENGINE} could not verify write access to these mounts:" >&2
+    for mount in "${BIND_MOUNTS[@]}"; do
+      echo "       ${mount##*:} (host path: ${mount%:*})" >&2
+    done
     echo "       check the engine error above and host ownership/permissions" >&2
     echo "       use a local daemon; rootless Docker must run as your user and cannot retain host supplementary groups" >&2
     exit 1
   fi
-  if [ ! -O "${probe_dir}/owner" ]; then
-    echo "error: ${ENGINE} did not create a file owned by your host user in ${host_path}" >&2
-    echo "       use a local daemon with matching user mappings (rootless Docker must run as your user)" >&2
-    exit 1
-  fi
+
+  # Verify ownership on the host, outside the container's user namespace.
+  for dir in "${probe_dirs[@]}"; do
+    if [ ! -O "$dir/owner" ]; then
+      echo "error: ${ENGINE} did not create a file owned by your host user in ${dir%/*}" >&2
+      echo "       use a local daemon with matching user mappings (rootless Docker must run as your user)" >&2
+      exit 1
+    fi
+  done
 )
 
-check_bind_write "${CALLER_PWD}" "${WORKDIR_IN_CONTAINER}"
-check_bind_write "${PROFILE_CODEX_HOME}" /codex-state /codex-state/sessions
-check_bind_write "${SHARED_AUTH_HOME}" /codex-auth
+check_bind_writes
 
 GITHUB_TOKEN=""
 if [ -n "${CODEX_GITHUB_TOKEN:-}" ]; then
@@ -418,9 +450,7 @@ RUN_ARGS+=(
   "${CONTAINER_IDENTITY_ARGS[@]}"
   "${DOCKER_SOCKET_ARGS[@]}"
   "${SSH_AGENT_ARGS[@]}"
-  -v "${CALLER_PWD}:${WORKDIR_IN_CONTAINER}"
-  -v "${PROFILE_CODEX_HOME}:/codex-state"
-  -v "${SHARED_AUTH_HOME}:/codex-auth"
+  "${BIND_ARGS[@]}"
 )
 
 if [ "${PROFILE_NAME}" = pr ]; then

@@ -86,7 +86,7 @@ esac
         self.engine("docker")
         result = self.launch("exec", "a prompt with spaces")
         self.assert_success(result)
-        self.assertEqual(len(self.runs()), 4)
+        self.assertEqual(len(self.runs()), 2)
         for run in self.runs():
             self.assertEqual(run[0], "docker")
             self.assertIn("--userns=host", run)
@@ -413,14 +413,38 @@ esac
                 self.assertIn("--no-cache", self.calls[-1])
                 self.assertFalse(self.state.exists())
 
-    def test_workspace_failure_preserves_engine_error_and_cleans_probe(self):
+    def test_one_isolated_probe_checks_all_session_mounts(self):
+        for engine in ("docker", "podman"):
+            with self.subTest(engine=engine):
+                self.engine(engine)
+                self.log.unlink(missing_ok=True)
+                self.assert_success(self.launch(CONTAINER_ENGINE=engine))
+                probe, session = self.runs()
+                self.assertIn("--network=none", probe)
+                self.assertNotIn("GH_TOKEN", probe)
+                self.assertNotIn("/codex-container-init", probe)
+                mounts = self.values(probe, "-v")
+                self.assertCountEqual(mounts, [
+                    f"{self.workspace}:/workspace",
+                    f"{self.state}/profiles/default:/codex-state",
+                    f"{self.state}/auth:/codex-auth",
+                ])
+                for mount in mounts:
+                    self.assertIn(mount, self.values(session, "-v"))
+
+    def test_mount_failure_preserves_engine_error_and_cleans_all_probes(self):
         self.engine("docker")
-        result = self.launch(FAIL_MOUNT="/workspace")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("mock engine: bind mount permission denied", result.stderr)
-        self.assertIn("/workspace is not writable", result.stderr)
-        self.assertFalse(list(self.workspace.glob(".codex-write-test.*")))
-        self.assertEqual(len(self.runs()), 1)
+        for mount in ("/workspace", "/codex-state", "/codex-auth"):
+            with self.subTest(mount=mount):
+                self.log.unlink(missing_ok=True)
+                result = self.launch(FAIL_MOUNT=mount)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("mock engine: bind mount permission denied", result.stderr)
+                self.assertIn(f"{mount} (host path:", result.stderr)
+                self.assertFalse(list(self.workspace.glob(".codex-write-test.*")))
+                self.assertFalse(list(self.state.rglob(".codex-write-test.*")))
+                self.assertEqual(len(self.runs()), 1)
+                self.assertFalse(self.environment_log.exists())
 
     @unittest.skipIf(os.geteuid() == 0, "root can bypass directory permissions")
     def test_host_workspace_must_be_writable(self):
@@ -432,28 +456,38 @@ esac
         self.assertIn("cannot prepare /workspace write probe", result.stderr)
         self.assertEqual(self.runs(), [])
 
-    def test_state_failure_stops_before_session(self):
+    def test_sessions_write_failure_stops_before_session(self):
         self.engine("docker")
-        result = self.launch(FAIL_MOUNT="/codex-state")
+        (self.bin / "mktemp").unlink()
+        self.script("mktemp", f"""#!/usr/bin/env bash
+if [[ $1 == */sessions/.codex-write-test.* ]]; then
+    echo "cannot write to sessions" >&2
+    exit 1
+fi
+exec "{shutil.which("mktemp")}" "$@"
+""")
+        result = self.launch()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("/codex-state is not writable", result.stderr)
+        self.assertIn("cannot write to sessions", result.stderr)
+        self.assertEqual(len(self.runs()), 1)
+        self.assertFalse(list(self.workspace.glob(".codex-write-test.*")))
         self.assertFalse(list(self.state.rglob(".codex-write-test.*")))
-        self.assertEqual(len(self.runs()), 2)
-
-    def test_shared_auth_failure_stops_before_session(self):
-        self.engine("docker")
-        result = self.launch(FAIL_MOUNT="/codex-auth")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("/codex-auth is not writable", result.stderr)
-        self.assertFalse(list(self.state.rglob(".codex-write-test.*")))
-        self.assertEqual(len(self.runs()), 3)
 
     def test_probes_must_be_visible_and_owned_on_host(self):
         self.engine("docker")
-        result = self.launch(SKIP_PROBE="1")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("did not create a file owned by your host user", result.stderr)
-        self.assertFalse(list(self.workspace.glob(".codex-write-test.*")))
+        for mount, host in (
+            ("/workspace", self.workspace),
+            ("/codex-state", self.state / "profiles/default"),
+            ("/codex-auth", self.state / "auth"),
+        ):
+            with self.subTest(mount=mount):
+                self.log.unlink(missing_ok=True)
+                result = self.launch(SKIP_PROBE=mount)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"did not create a file owned by your host user in {host}", result.stderr)
+                self.assertEqual(len(self.runs()), 1)
+                self.assertFalse(list(self.workspace.glob(".codex-write-test.*")))
+                self.assertFalse(list(self.state.rglob(".codex-write-test.*")))
 
     def test_existing_write_test_files_are_not_clobbered(self):
         self.engine("docker")

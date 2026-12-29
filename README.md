@@ -326,9 +326,11 @@ The image is shared between users; no user-specific rebuild is needed.
 | Regular Docker | Your numeric UID/GID and supplementary groups; `--userns=host` opts out of daemon-wide `userns-remap` for correct bind-mount ownership. |
 | Rootless Docker | Container UID/GID `0:0`, mapped to the unprivileged daemon user, not host root. The daemon must run as your user. |
 
-Before launching, the wrapper probes writability and host ownership through
-the workspace, selected profile state, sessions, and shared-auth mounts.
-Failures preserve the engine error, stop startup, and clean temporary probes.
+Before each session, the wrapper starts one container with networking disabled.
+It checks write access to the workspace, profile state, sessions, and shared
+authentication directory. The wrapper checks file ownership on the host.
+If a check fails, the wrapper shows the error, removes the temporary files,
+and stops before starting Codex.
 It does not recursively chown files, make them world-writable, or request
 privileged mode. The engine socket is mounted only with `--docker`. SELinux
 labeling is disabled for these mounts; host files are not relabeled with `:Z`.

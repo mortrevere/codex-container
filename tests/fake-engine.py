@@ -58,10 +58,10 @@ elif args[0] == "run" and "/codex-container-init" not in args:
     if os.environ.get("FAIL_MOUNT") in [target for _, target in mounts]:
         print("mock engine: bind mount permission denied", file=sys.stderr)
         sys.exit(1)
-    if os.environ.get("SKIP_PROBE"):
-        sys.exit(0)
     image_index = args.index(os.environ.get("IMAGE_NAME", "codex-container"))
     command = args[image_index + 1:]
+    if skipped := os.environ.get("SKIP_PROBE"):
+        command = [arg for arg in command if not arg.startswith(skipped + "/.codex-write-test.")]
     for index, arg in enumerate(command):
         for source, target in mounts:
             if arg == target or arg.startswith(target + "/"):
@@ -71,6 +71,6 @@ elif args[0] == "run" and "/codex-container-init" not in args:
         if args[args.index("--user") + 1] != "0:0":
             sys.exit("rootless probe must run as namespace root")
         command = ["unshare", "--user", "--map-root-user", *command]
-    sys.exit(subprocess.run(command).returncode)
+    sys.exit(subprocess.run(command, check=False).returncode)
 elif args[0] not in ("build", "tag", "run"):
     sys.exit("unexpected engine command")
