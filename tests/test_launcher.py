@@ -563,7 +563,7 @@ exec "{shutil.which("mktemp")}" "$@"
 
     def test_profile_without_command_keeps_standard_forwarding(self):
         self.engine("docker")
-        for profile in ("pony", "pony4", "review"):
+        for profile in ("pony", "pony4", "review", "unslop"):
             with self.subTest(profile=profile):
                 self.assert_success(self.launch("--profile", profile, "hello"))
                 run = self.runs()[-1]
@@ -1005,6 +1005,29 @@ exec {python!r} "$@"
             self.assertTrue(instructions.startswith((ROOT / "profiles/default/AGENTS.md").read_text()))
             self.assertEqual(instructions.count("## The ladder"), 1)
             self.assertNotIn("name: ponytail", instructions)
+
+    def test_unslop_installs_skill_once_and_loads_it_on_resume(self):
+        for tool in ("tar", "gzip", "mv"):
+            self.bin.joinpath(tool).symlink_to(shutil.which(tool))
+        self.script("curl", """#!/usr/bin/env bash
+set -eu
+revision="${!#}"
+skill="avoid-ai-writing-${revision##*/}/skills/avoid-ai-writing"
+mkdir -p "$skill/references"
+echo instructions > "$skill/SKILL.md"
+echo patterns > "$skill/references/patterns.md"
+tar -cz "$skill"
+""")
+        state = self.state / "profiles/unslop"
+        for command in (("hello",), ("resume", "--last")):
+            result = self.run_init(*command, profile="unslop")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            skill = state / "skills/avoid-ai-writing"
+            self.assertEqual((skill / "references/patterns.md").read_text().strip(), "patterns")
+            instructions = (state / "AGENTS.md").read_text()
+            self.assertTrue(instructions.startswith((ROOT / "profiles/default/AGENTS.md").read_text()))
+            self.assertEqual(instructions.count("$avoid-ai-writing"), 1)
+            self.script("curl", "#!/usr/bin/env bash\nexit 1\n")
 
     def test_pony_uses_native_codex_plugin_and_propagates_install_failures(self):
         result = self.run_init("hello", profile="pony")

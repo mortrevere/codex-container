@@ -88,6 +88,7 @@ codex resume --all                  # include sessions from other working direct
 codex resume --last                 # resume the most recent session
 codex --profile pony               # start with the Ponytail plugin
 codex --profile pony4              # use the local Ponytail 4 skill
+codex --profile unslop             # write, edit, or review prose
 codex --profile mcp                # start with Kubernetes, Grafana, and Notion MCP servers
 codex --profile full               # start with Ponytail and both MCP servers
 codex --profile review             # start with both code review skills
@@ -269,6 +270,10 @@ commands use the reasoning levels listed below.
 - `pony4` - adds the local [Ponytail v4.13.0 skill](https://github.com/DietrichGebert/ponytail/blob/v4.13.0/skills/ponytail/SKILL.md)
   to the default instructions at startup. It uses full mode by default.
   It needs no plugin or network access to load the skill.
+- `unslop` - uses [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing)
+  when you write, edit, or review prose. The first session downloads the pinned
+  skill, scripts, and references from GitHub. Later sessions use the saved copy.
+  Try `codex --profile unslop "Review README.md for AI writing patterns without editing it."`
 - `full` - combines `pony` with all three MCP servers from `mcp`, inheriting the
   default hooks and commit-authorship instructions. Start both MCP servers
   before launching `codex --profile full`. Its `init.sh` links to the `pony`
