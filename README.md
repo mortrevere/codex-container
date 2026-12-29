@@ -62,11 +62,20 @@ podman build . -f Dockerfile -t codex-container
 docker build . -f Dockerfile -t codex-container
 ```
 
-The image installs the official standalone Codex CLI, Docker CLI, SSH client,
-`gh`, `jq`, Mike Farah's `yq`, `uv`, `ruff`, and the latest Helm 3 release.
-It also installs Node.js for plugin hooks such as Ponytail's.
-Helm's official installer verifies the download checksum. Run `codex update`
-to rebuild without cache and pick up the latest Helm 3 release.
+The image uses Ubuntu 26.04 and its Git package. It includes the official
+standalone Codex CLI, Docker CLI, SSH client, `gh`, `jq`, Mike Farah's `yq`,
+`uv`, and `ruff`.
+
+The build copies the Node.js 26 LTS runtime from the official `node:26-slim`
+image for plugin hooks such as Ponytail's. The official Helm installer
+downloads the latest Helm 4 release and verifies its checksum.
+
+At build time, `uv` installs the latest patch release it offers for each
+Python version from 3.11 through 3.15. Use `python3.11`, `python3.12`,
+`python3.13`, `python3.14`, or `python3.15` to select a version.
+The `python3` command still runs Ubuntu's Python.
+Run `codex update` to rebuild without cache and get the latest Python
+and Helm 4 releases.
 
 ## Usage
 

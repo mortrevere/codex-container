@@ -1,5 +1,6 @@
 FROM docker:cli AS docker-cli
-FROM ubuntu:24.04
+FROM node:26-slim AS node
+FROM ubuntu:26.04
 
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 RUN docker --version
@@ -17,13 +18,18 @@ RUN apt-get update \
         git \
         jq \
         kitty-terminfo \
+        libatomic1 \
+        libstdc++6 \
         ncurses-term \
-        nodejs \
         openssh-client \
         openssl \
         python3 \
         python3-pip \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=node /usr/local/bin/node /usr/bin/node
+RUN ln -s node /usr/bin/nodejs \
+    && node --version
 
 # Install Mike Farah's yq from its official GitHub releases.
 RUN yq_arch="$(dpkg --print-architecture)" \
@@ -36,11 +42,11 @@ RUN yq_arch="$(dpkg --print-architecture)" \
     && chmod 755 /usr/local/bin/yq \
     && yq --version
 
-# Install the latest Helm 3 release using the official, checksum-verifying installer.
-RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 \
-        -o /tmp/get-helm-3 \
-    && bash /tmp/get-helm-3 --no-sudo \
-    && rm /tmp/get-helm-3 \
+# Install the latest Helm 4 release using the official, checksum-verifying installer.
+RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 \
+        -o /tmp/get-helm-4 \
+    && bash /tmp/get-helm-4 --no-sudo \
+    && rm /tmp/get-helm-4 \
     && helm version --short
 
 # Install gh from GitHub's official apt repo so the CLI stays up to date
@@ -56,6 +62,14 @@ RUN mkdir -p -m 755 /etc/apt/keyrings \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+
+RUN set -e; \
+    versions="3.11 3.12 3.13 3.14 3.15"; \
+    UV_PYTHON_INSTALL_DIR=/opt/uv-python UV_PYTHON_BIN_DIR=/usr/local/bin \
+        uv python install --no-cache $versions; \
+    for version in $versions; do \
+        "python$version" --version; \
+    done
 
 RUN UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin /usr/local/bin/uv tool install ruff \
     && ruff --version
